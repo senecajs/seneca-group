@@ -1,4 +1,4 @@
-/* Copyright (c) 2018-2020 voxgig and other contributors, MIT License */
+/* Copyright (c) 2018-2026 voxgig and other contributors, MIT License */
 'use strict'
 
 // sys/user is used to represent organisations - this allows business
@@ -11,9 +11,11 @@
 const SYS_GROUP_SV = 0
 
 module.exports = group
-module.exports.defaults = {
+module.exports.defaults = ({ valid }) => ({
   test: false,
-  kinds: {
+
+  // Open, so that more kinds can be given.
+  kinds: valid.Open({
     grpown: {
       p: 'sys/user', // assumes orgs are a special kind of user
       c: 'sys/group'
@@ -22,46 +24,60 @@ module.exports.defaults = {
       p: 'sys/group',
       c: 'sys/user'
     }
-  }
-}
+  })
+})
 
 function group(opts) {
   const seneca = this
-  const Joi = seneca.util.Joi
+  const rules = intern.make_rules(seneca.valid)
 
   function define_patterns() {
     seneca
-      .message('role:group,make:group', make_group) // Create a group
-      .message('role:group,amend:group', amend_group) // Update group fields
-      .message('role:group,get:group', get_group) // Load group
-      .message('role:group,add:group', add_group) // Add group to owner
-      .message('role:group,list:group', list_group) // List group by owner
-      .message('role:group,list:group-owner', list_group_owner) // List owner by group
-      .message('role:group,remove:group', remove_group) // Remove group from owner
+      // Create a group
+      .message('role:group,make:group', rules.make_group, make_group)
+
+      // Update group fields
+      .message('role:group,amend:group', rules.amend_group, amend_group)
+
+      // Load group
+      .message('role:group,get:group', rules.get_group, get_group)
+
+      // Add group to owner
+      .message('role:group,add:group', rules.add_group, add_group)
+
+      // List group by owner
+      .message('role:group,list:group', rules.list_group, list_group)
+
+      // List owner by group
+      .message(
+        'role:group,list:group-owner',
+        rules.list_group_owner,
+        list_group_owner
+      )
+
+      // Remove group from owner
+      .message('role:group,remove:group', rules.remove_group, remove_group)
+
       // TODO: retire_group to delete entity
       // TODO: move_group to another owner
 
-      .message('role:group,add:user', add_user)
-      .message('role:group,remove:user', remove_user)
-      .message('role:group,list:user', list_user)
-      .message('role:group,list:user-group', list_user_group)
-      .message('role:group,is:user-group-owner', is_user_in_group_for_owner)
+      .message('role:group,add:user', rules.add_user, add_user)
+      .message('role:group,remove:user', rules.remove_user, remove_user)
+      .message('role:group,list:user', rules.list_user, list_user)
+      .message(
+        'role:group,list:user-group',
+        rules.list_user_group,
+        list_user_group
+      )
+      .message(
+        'role:group,is:user-group-owner',
+        rules.is_user_in_group_for_owner,
+        is_user_in_group_for_owner
+      )
 
       .prepare(async function() {
         await this.post('role:member,add:kinds', { kinds: opts.kinds })
       })
-  }
-
-  make_group.validate = {
-    owner_id: Joi.string().required(),
-    group: Joi.object({
-      name: Joi.string().required(),
-      code: Joi.string().required(),
-      tags: Joi.array().items(Joi.string())
-    })
-      .unknown()
-      .required(),
-    unique: Joi.boolean()
   }
 
   async function make_group(msg) {
@@ -105,18 +121,6 @@ function group(opts) {
     return { group: group, created: true }
   }
 
-  amend_group.validate = {
-    id: Joi.string(),
-    owner_id: Joi.string(),
-    code: Joi.string(),
-    group: Joi.object({
-      name: Joi.string(),
-      tags: Joi.array().items(Joi.string())
-    })
-      .unknown()
-      .required()
-  }
-
   // Only changes fields, not owner, or uniqueness
   async function amend_group(msg) {
     var group = await intern.find_group(this, msg)
@@ -145,19 +149,13 @@ function group(opts) {
         ).items
 
         for (var i = 0; i < items.length; i++) {
-          items[i].tags = fields.tags
+          items[i].t = fields.tags
           await items[i].save$()
         }
       }
     }
 
     return { group: group }
-  }
-
-  get_group.validate = {
-    id: Joi.string(),
-    owner_id: Joi.string(),
-    code: Joi.string()
   }
 
   async function get_group(msg) {
@@ -179,13 +177,6 @@ function group(opts) {
     return out
   }
 
-  add_group.validate = {
-    id: Joi.string().required(),
-    owner_id: Joi.string().required(),
-    code: Joi.string(),
-    tags: Joi.array().items(Joi.string())
-  }
-
   async function add_group(msg) {
     const group_id = msg.id
     const owner_id = msg.owner_id
@@ -201,7 +192,7 @@ function group(opts) {
     ).items
 
     if (!owners.includes(owner_id)) {
-      var group = this.entity('sys/group').load$({
+      var group = await this.entity('sys/group').load$({
         id: group_id,
         fields$: ['code', 'tags']
       })
@@ -213,8 +204,8 @@ function group(opts) {
           child: group_id,
 
           // NOTE: copied from group
-          code: group.code,
-          tags: group.tags
+          code: null == group.code ? undefined : group.code,
+          tags: null == group.tags ? undefined : group.tags
         })
 
         out.added = true
@@ -222,11 +213,6 @@ function group(opts) {
     }
 
     return out
-  }
-
-  remove_group.validate = {
-    id: Joi.string().required(),
-    owner_id: Joi.string().required()
   }
 
   async function remove_group(msg) {
@@ -244,13 +230,7 @@ function group(opts) {
     return { id: group_id, owner_id: owner_id }
   }
 
-  list_group.validate = {
-    owner_id: Joi.string().required(),
-    code: Joi.string()
-  }
-
   async function list_group(msg) {
-    // TODO: validate, owner_id is required
     const owner_id = msg.owner_id
     const code = msg.code
 
@@ -262,11 +242,6 @@ function group(opts) {
     })
 
     return { items: group_list.items }
-  }
-
-  list_group_owner.validate = {
-    id: Joi.string().required(),
-    as: Joi.string()
   }
 
   async function list_group_owner(msg) {
@@ -281,13 +256,6 @@ function group(opts) {
     })
 
     return { items: group_list.items }
-  }
-
-  add_user.validate = {
-    user_id: Joi.string().required(),
-    group_id: Joi.string().required(),
-    code: Joi.string(),
-    tags: Joi.array().items(Joi.string())
   }
 
   async function add_user(msg) {
@@ -305,12 +273,6 @@ function group(opts) {
     return member
   }
 
-  remove_user.validate = {
-    user_id: Joi.string().required(),
-    group_id: Joi.string().required(),
-    code: Joi.string()
-  }
-
   async function remove_user(msg) {
     const user_id = msg.user_id
     const grp_id = msg.group_id
@@ -325,11 +287,6 @@ function group(opts) {
     return { member: member }
   }
 
-  list_user.validate = {
-    group_id: Joi.string().required(),
-    code: Joi.string()
-  }
-
   async function list_user(msg) {
     const grp_id = msg.group_id
 
@@ -341,12 +298,6 @@ function group(opts) {
     })
 
     return { items: user_list.items }
-  }
-
-  list_user_group.validate = {
-    user_id: Joi.string().required(),
-    owner_id: Joi.string(),
-    code: Joi.string()
   }
 
   async function list_user_group(msg) {
@@ -415,14 +366,6 @@ function group(opts) {
     return { items: group_list.items }
   }
 
-  list_user_group.validate = {
-    user_id: Joi.string().required(),
-    owner_id: Joi.string(),
-    owner_code: Joi.string(),
-    group_id: Joi.string(),
-    group_code: Joi.string()
-  }
-
   async function is_user_in_group_for_owner(msg) {
     const user_id = msg.user_id
     var grp_id = msg.group_id
@@ -470,6 +413,98 @@ function group(opts) {
 }
 
 const intern = (module.exports.intern = {
+  // The rules for the parameters of each message. Seneca validates a message
+  // with them before the action runs, and rejects an invalid message with
+  // act_invalid_msg. Parameters without a rule are allowed.
+  make_rules: function({ Open, Required, Skip }) {
+    return {
+      make_group: {
+        owner_id: Required(String),
+        group: Required(
+          Open({
+            name: Required(String),
+            code: Required(String),
+            tags: Skip([String])
+          })
+        ),
+        unique: Skip(Boolean)
+      },
+
+      amend_group: {
+        id: Skip(String),
+        owner_id: Skip(String),
+        code: Skip(String),
+        group: Required(
+          Open({
+            name: Skip(String),
+            tags: Skip([String])
+          })
+        )
+      },
+
+      get_group: {
+        id: Skip(String),
+        owner_id: Skip(String),
+        code: Skip(String)
+      },
+
+      add_group: {
+        id: Required(String),
+        owner_id: Required(String),
+        code: Skip(String),
+        tags: Skip([String])
+      },
+
+      remove_group: {
+        id: Required(String),
+        owner_id: Required(String)
+      },
+
+      list_group: {
+        owner_id: Required(String),
+        code: Skip(String)
+      },
+
+      list_group_owner: {
+        id: Required(String),
+        as: Skip(String)
+      },
+
+      add_user: {
+        user_id: Required(String),
+        group_id: Required(String),
+        code: Skip(String),
+        tags: Skip([String])
+      },
+
+      remove_user: {
+        user_id: Required(String),
+        group_id: Required(String),
+        code: Skip(String)
+      },
+
+      list_user: {
+        group_id: Required(String),
+        code: Skip(String)
+      },
+
+      list_user_group: {
+        user_id: Required(String),
+        owner_id: Skip(String),
+        owner_code: Skip(String),
+        code: Skip(String)
+      },
+
+      is_user_in_group_for_owner: {
+        user_id: Required(String),
+        owner_id: Skip(String),
+        owner_code: Skip(String),
+        group_id: Skip(String),
+        group_code: Skip(String)
+      }
+    }
+  },
+
   find_group: async function(seneca, msg) {
     const q = {}
 

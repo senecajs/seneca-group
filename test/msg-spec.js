@@ -1,4 +1,4 @@
-/* Copyright (c) 2018-2020 voxgig and other contributors, MIT License */
+/* Copyright (c) 2018-2026 voxgig and other contributors, MIT License */
 'use strict'
 
 const SenecaMsgTest = require('seneca-msg-test')

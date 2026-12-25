@@ -1,16 +1,61 @@
 # seneca-group
-[Seneca](senecajs.org) plugin for user and group membership.
+[Seneca](https://senecajs.org) plugin for user and group membership.
 
 [![Npm][BadgeNpm]][Npm]
-[![Travis][BadgeTravis]][Travis]
-[![Coveralls][BadgeCoveralls]][Coveralls]
+[![Build][BadgeBuild]][Build]
 
+
+## Install
+
+```sh
+npm install seneca@^4 @seneca/entity seneca-member seneca-group
+```
+
+Version 0.10 needs Seneca 4 and Node.js 24 or later. It stores the groups
+with the [@seneca/entity](https://www.npmjs.com/package/@seneca/entity)
+plugin (version 29 or later), and their owners and users with the messages
+of the [seneca-member](https://www.npmjs.com/package/seneca-member) plugin
+(version 2). Load both plugins before this one. With Seneca 3, use
+`seneca-group@0.9`.
 
 
 ## Quick Example
 
+```js
+const Seneca = require('seneca')
+
+async function run() {
+  const seneca = Seneca()
+    .use('@seneca/entity')
+    .use('seneca-member')
+    .use('seneca-group')
+
+  await seneca.ready()
+
+  const { group } = await seneca.post('role:group,make:group', {
+    owner_id: 'o0',
+    group: { name: 'Staff', code: 'staff' }
+  })
+
+  await seneca.post('role:group,add:user', {
+    group_id: group.id,
+    user_id: 'u0'
+  })
+
+  const { items } = await seneca.post('role:group,list:user-group', {
+    user_id: 'u0'
+  })
+
+  console.log(items.map(group => group.name)) // [ 'Staff' ]
+}
+
+run()
 ```
-```
+
+The parameters of each message are validated. A message with a missing or
+invalid parameter fails with the error code `act_invalid_msg`, and
+`err.details.props` lists the invalid parameters. The rules are listed under
+[Action Descriptions](#action-descriptions).
 
 
 
@@ -19,18 +64,18 @@
 
 ## Action Patterns
 
-* [add:group,role:group](#-addgrouprolegroup-)
-* [add:user,role:group](#-adduserrolegroup-)
-* [amend:group,role:group](#-amendgrouprolegroup-)
-* [get:group,role:group](#-getgrouprolegroup-)
-* [is:user-group-owner,role:group](#-isusergroupownerrolegroup-)
-* [list:group,role:group](#-listgrouprolegroup-)
-* [list:group-owner,role:group](#-listgroupownerrolegroup-)
-* [list:user,role:group](#-listuserrolegroup-)
-* [list:user-group,role:group](#-listusergrouprolegroup-)
-* [make:group,role:group](#-makegrouprolegroup-)
-* [remove:group,role:group](#-removegrouprolegroup-)
-* [remove:user,role:group](#-removeuserrolegroup-)
+* [role:group,add:group](#-rolegroupaddgroup-)
+* [role:group,add:user](#-rolegroupadduser-)
+* [role:group,amend:group](#-rolegroupamendgroup-)
+* [role:group,get:group](#-rolegroupgetgroup-)
+* [role:group,is:user-group-owner](#-rolegroupisusergroupowner-)
+* [role:group,list:group](#-rolegrouplistgroup-)
+* [role:group,list:group-owner](#-rolegrouplistgroupowner-)
+* [role:group,list:user](#-rolegrouplistuser-)
+* [role:group,list:user-group](#-rolegrouplistusergroup-)
+* [role:group,make:group](#-rolegroupmakegroup-)
+* [role:group,remove:group](#-rolegroupremovegroup-)
+* [role:group,remove:user](#-rolegroupremoveuser-)
 
 
 <!--END:action-list-->
@@ -40,165 +85,185 @@
 
 ## Action Descriptions
 
-### &laquo; `add:group,role:group` &raquo;
+### &laquo; `role:group,add:group` &raquo;
 
 No description provided.
+
 
 
 #### Parameters
 
 
-* _id_ : string <i><small>{presence:required}</small></i>
-* _owner_id_ : string <i><small>{presence:required}</small></i>
-* _code_ : string
-* _tags_ : array
+* __id__ : _string_
+* __owner_id__ : _string_
+* __code__ : _string_ (optional)
+* __tags__ : _array_ (optional)
 
 
 ----------
-### &laquo; `add:user,role:group` &raquo;
+### &laquo; `role:group,add:user` &raquo;
 
 No description provided.
+
 
 
 #### Parameters
 
 
-* _user_id_ : string <i><small>{presence:required}</small></i>
-* _group_id_ : string <i><small>{presence:required}</small></i>
-* _code_ : string
-* _tags_ : array
+* __user_id__ : _string_
+* __group_id__ : _string_
+* __code__ : _string_ (optional)
+* __tags__ : _array_ (optional)
 
 
 ----------
-### &laquo; `amend:group,role:group` &raquo;
+### &laquo; `role:group,amend:group` &raquo;
 
 No description provided.
+
 
 
 #### Parameters
 
 
-* _id_ : string
-* _owner_id_ : string
-* _code_ : string
-* _group_ : object <i><small>{unknown:true,presence:required}</small></i>
+* __id__ : _string_ (optional)
+* __owner_id__ : _string_ (optional)
+* __code__ : _string_ (optional)
+* __group__ : _object_
 
 
 ----------
-### &laquo; `get:group,role:group` &raquo;
+### &laquo; `role:group,get:group` &raquo;
 
 No description provided.
+
 
 
 #### Parameters
 
 
-* _id_ : string
-* _owner_id_ : string
-* _code_ : string
+* __id__ : _string_ (optional)
+* __owner_id__ : _string_ (optional)
+* __code__ : _string_ (optional)
 
 
 ----------
-### &laquo; `is:user-group-owner,role:group` &raquo;
+### &laquo; `role:group,is:user-group-owner` &raquo;
 
 No description provided.
 
-
-
-----------
-### &laquo; `list:group,role:group` &raquo;
-
-No description provided.
 
 
 #### Parameters
 
 
-* _owner_id_ : string <i><small>{presence:required}</small></i>
-* _code_ : string
+* __user_id__ : _string_
+* __owner_id__ : _string_ (optional)
+* __owner_code__ : _string_ (optional)
+* __group_id__ : _string_ (optional)
+* __group_code__ : _string_ (optional)
 
 
 ----------
-### &laquo; `list:group-owner,role:group` &raquo;
+### &laquo; `role:group,list:group` &raquo;
 
 No description provided.
+
 
 
 #### Parameters
 
 
-* _id_ : string <i><small>{presence:required}</small></i>
-* _as_ : string
+* __owner_id__ : _string_
+* __code__ : _string_ (optional)
 
 
 ----------
-### &laquo; `list:user,role:group` &raquo;
+### &laquo; `role:group,list:group-owner` &raquo;
 
 No description provided.
+
 
 
 #### Parameters
 
 
-* _group_id_ : string <i><small>{presence:required}</small></i>
-* _code_ : string
+* __id__ : _string_
+* __as__ : _string_ (optional)
 
 
 ----------
-### &laquo; `list:user-group,role:group` &raquo;
+### &laquo; `role:group,list:user` &raquo;
 
 No description provided.
+
 
 
 #### Parameters
 
 
-* _user_id_ : string <i><small>{presence:required}</small></i>
-* _owner_id_ : string
-* _owner_code_ : string
-* _group_id_ : string
-* _group_code_ : string
+* __group_id__ : _string_
+* __code__ : _string_ (optional)
 
 
 ----------
-### &laquo; `make:group,role:group` &raquo;
+### &laquo; `role:group,list:user-group` &raquo;
 
 No description provided.
+
 
 
 #### Parameters
 
 
-* _owner_id_ : string <i><small>{presence:required}</small></i>
-* _group_ : object <i><small>{unknown:true,presence:required}</small></i>
-* _unique_ : boolean
+* __user_id__ : _string_
+* __owner_id__ : _string_ (optional)
+* __owner_code__ : _string_ (optional)
+* __code__ : _string_ (optional)
 
 
 ----------
-### &laquo; `remove:group,role:group` &raquo;
+### &laquo; `role:group,make:group` &raquo;
 
 No description provided.
+
 
 
 #### Parameters
 
 
-* _id_ : string <i><small>{presence:required}</small></i>
-* _owner_id_ : string <i><small>{presence:required}</small></i>
+* __owner_id__ : _string_
+* __group__ : _object_
+* __unique__ : _boolean_ (optional)
 
 
 ----------
-### &laquo; `remove:user,role:group` &raquo;
+### &laquo; `role:group,remove:group` &raquo;
 
 No description provided.
+
 
 
 #### Parameters
 
 
-* _user_id_ : string <i><small>{presence:required}</small></i>
-* _group_id_ : string <i><small>{presence:required}</small></i>
-* _code_ : string
+* __id__ : _string_
+* __owner_id__ : _string_
+
+
+----------
+### &laquo; `role:group,remove:user` &raquo;
+
+No description provided.
+
+
+
+#### Parameters
+
+
+* __user_id__ : _string_
+* __group_id__ : _string_
+* __code__ : _string_ (optional)
 
 
 ----------
@@ -209,9 +274,7 @@ No description provided.
 
 
 
-[BadgeCoveralls]: https://coveralls.io/repos/voxgig/seneca-group/badge.svg?branch=master&service=github
 [BadgeNpm]: https://badge.fury.io/js/seneca-group.svg
-[BadgeTravis]: https://travis-ci.org/voxgig/seneca-group.svg?branch=master
-[Coveralls]: https://coveralls.io/github/voxgig/seneca-group?branch=master
+[BadgeBuild]: https://github.com/senecajs/seneca-group/actions/workflows/build.yml/badge.svg
 [Npm]: https://www.npmjs.com/package/seneca-group
-[Travis]: https://travis-ci.org/voxgig/seneca-group?branch=master
+[Build]: https://github.com/senecajs/seneca-group/actions/workflows/build.yml
