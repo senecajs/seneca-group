@@ -58,3 +58,7 @@ typings/
 .env
 
 *~
+
+# Lockfiles
+package-lock.json
+yarn.lock
